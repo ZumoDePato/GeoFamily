@@ -49,6 +49,7 @@ class MainActivity : Activity() {
     private var editing = false
     private var onlyPerms = false
     private var askedBattery = false
+    private var autoPrompted = false
     private var ringAnim: ValueAnimator? = null
     private var lastOn: Boolean? = null
 
@@ -107,6 +108,17 @@ class MainActivity : Activity() {
             try { LocationService.start(this) } catch (_: Exception) {}
         }
         ui.post(ticker)
+        autoPromptIfNeeded()
+    }
+
+    /** Si se está compartiendo y falta algún permiso, abre solo la ventana para activarlo (una vez por apertura). */
+    private fun autoPromptIfNeeded() {
+        if (autoPrompted || !prefs.enabled || !prefs.configured) return
+        val missing = !hasFine() || !hasNotif() || !hasBackground() || !ignoringBattery()
+        if (!missing) return
+        autoPrompted = true
+        onlyPerms = false
+        ui.postDelayed({ if (!isFinishing) nextStep() }, 600)
     }
 
     override fun onPause() {
