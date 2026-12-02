@@ -22,7 +22,6 @@
   #map{position:fixed;inset:0;z-index:0;background:#0b1019}
   .leaflet-control-attribution{background:rgba(14,20,32,.7)!important;color:#7d8aa3!important;font-size:10px}
   .leaflet-control-attribution a{color:#9fb0cc!important}
-  .tiles-dark{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9) saturate(.6)}
   .leaflet-control-zoom{border:none!important;box-shadow:var(--shadow)!important}
   .leaflet-control-zoom a{background:var(--panel)!important;color:var(--text)!important;border-color:var(--line)!important;backdrop-filter:blur(12px)}
 
@@ -238,7 +237,10 @@ const map = L.map("map",{zoomControl:true,worldCopyJump:true,minZoom:2,attributi
 map.zoomControl.setPosition("bottomright");
 const OSM_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png", OSM_ATT = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 const layers = {
-  dark: L.tileLayer(OSM_URL,{maxZoom:19,attribution:OSM_ATT,className:"tiles-dark"}),
+  dark: L.layerGroup([
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",{maxNativeZoom:16,maxZoom:19,attribution:'&copy; Esri, OpenStreetMap'}),
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",{maxNativeZoom:16,maxZoom:19})
+  ]),
   street: L.tileLayer(OSM_URL,{maxZoom:19,attribution:OSM_ATT}),
   sat: L.layerGroup([
     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:'Imágenes &copy; Esri'}),
@@ -348,13 +350,17 @@ function select(id,fly){
   if(selected===id && !fly){ selected=null; clearTrail(); render(); return; }
   selected=id; render();
   const m=members[id]; if(!m?.live) return;
-  if(fly) map.flyTo([m.live.lat,m.live.lng],17,{duration:1.2});
+  if(fly) goTo([m.live.lat,m.live.lng],17);
   loadTrail(id);
+}
+function goTo(ll,z){
+  const far = map.getCenter().distanceTo(ll) > 50000 || Math.abs(map.getZoom()-z) > 6;
+  if(far) map.setView(ll,z,{animate:false}); else map.flyTo(ll,z,{duration:0.8});
 }
 function fitAll(){
   const pts = Object.values(members).filter(m=>m?.live).map(m=>[m.live.lat,m.live.lng]);
   if(!pts.length){ map.flyTo([30,0],2); return; }
-  if(pts.length===1) map.flyTo(pts[0],15,{duration:1.2});
+  if(pts.length===1) goTo(pts[0],15);
   else map.flyToBounds(pts,{padding:[80,80],maxZoom:16,duration:1.2});
 }
 
@@ -397,7 +403,7 @@ async function loadAddr(id){
 // ---------- Eventos de la lista ----------
 $("#list").addEventListener("click", e=>{
   const ed = e.target.closest("[data-edit]"); if(ed){ e.stopPropagation(); openEdit(ed.dataset.edit); return; }
-  const z = e.target.closest("[data-zoom]"); if(z){ e.stopPropagation(); const m=members[z.dataset.zoom]; if(m?.live) map.flyTo([m.live.lat,m.live.lng],18); return; }
+  const z = e.target.closest("[data-zoom]"); if(z){ e.stopPropagation(); const m=members[z.dataset.zoom]; if(m?.live) goTo([m.live.lat,m.live.lng],18); return; }
   const h = e.target.closest("[data-h]"); if(h){ e.stopPropagation(); trailHours=+h.dataset.h; render(); if(selected) loadTrail(selected); return; }
   if(e.target.closest("a")) return;
   const card = e.target.closest(".member"); if(card) select(card.dataset.id, selected!==card.dataset.id);
