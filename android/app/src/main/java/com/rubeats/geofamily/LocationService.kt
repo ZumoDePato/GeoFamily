@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
+import android.content.IntentFilter
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
@@ -32,7 +33,6 @@ class LocationService : Service() {
         const val ACTION_STOP = "com.rubeats.geofamily.STOP"
         const val INTERVAL_MS = 60_000L          // una posición por minuto
         const val HISTORY_MAX_GAP_MS = 5 * 60_000L
-        const val HEARTBEAT_MS = 4 * 60_000L     // si está quieto, solo "late" cada 4 min
 
         fun start(ctx: Context) {
             val i = Intent(ctx, LocationService::class.java)
@@ -53,7 +53,6 @@ class LocationService : Service() {
     private val io = Executors.newSingleThreadExecutor()
     private var thread: HandlerThread? = null
     private var anchor: Location? = null
-    private var lastLiveAt = 0L
     private var lastHistoryTime = 0L
     @Volatile private var announced = false
 
@@ -110,6 +109,20 @@ class LocationService : Service() {
     }
 
     private fun batteryInfo(): Pair<Int, Boolean> {
+        // El aviso "pegajoso" del sistema da siempre el valor actual.
+        val i = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        if (i != null) {
+            val level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+            val scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+            val status = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+            val plugged = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
+            if (level >= 0 && scale > 0) {
+                val charging = plugged != 0 ||
+                    status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                    status == BatteryManager.BATTERY_STATUS_FULL
+                return (level * 100 / scale) to charging
+            }
+        }
         val bm = getSystemService(Context.BATTERY_SERVICE) as BatteryManager
         val level = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
         val charging = if (Build.VERSION.SDK_INT >= 23) bm.isCharging else false
@@ -127,11 +140,9 @@ class LocationService : Service() {
         if (!still) {
             anchor = loc
             moved = true
-        } else if (now - lastLiveAt < HEARTBEAT_MS) {
-            return
         }
+        // Se envía siempre (batería y "última vez" al día); si está quieto, con las coordenadas ancladas.
         val use = anchor ?: loc
-        lastLiveAt = now
 
         val (bat, charging) = batteryInfo()
         val live = JSONObject().apply {
