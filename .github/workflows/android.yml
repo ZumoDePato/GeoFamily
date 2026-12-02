@@ -31,18 +31,18 @@ jobs:
         run: gradle assembleRelease --no-daemon --stacktrace
 
       - name: Renombrar APK
-        run: cp android/app/build/outputs/apk/release/app-release.apk GeoFamily.apk
+        run: cp android/app/build/outputs/apk/release/app-release.apk GeoRu.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: GeoFamily-apk
-          path: GeoFamily.apk
+          name: GeoRu-apk
+          path: GeoRu.apk
 
       - name: Publicar release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
-          name: GeoFamily 1.0.${{ github.run_number }}
-          body: "Descarga **GeoFamily.apk** e instálala en el Android."
-          files: GeoFamily.apk
+          name: GeoRu 1.0.${{ github.run_number }}
+          body: "Descarga **GeoRu.apk** e instálala en el Android."
+          files: GeoRu.apk
           make_latest: true

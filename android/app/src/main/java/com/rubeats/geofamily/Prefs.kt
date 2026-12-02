@@ -8,6 +8,19 @@ object Config {
     const val DB_URL = "https://geofamily-3ca9b-default-rtdb.europe-west1.firebasedatabase.app"
 }
 
+/** El usuario ve "XXXX-XXXX"; internamente la clave es "GF-XXXX-XXXX". */
+object Code {
+    fun normalize(raw: String): String {
+        val u = raw.trim().uppercase().replace(" ", "")
+        if (u.isEmpty()) return ""
+        if (u.startsWith("GF-")) return u
+        val d = u.replace("-", "")
+        return if (d.length == 8) "GF-" + d.substring(0, 4) + "-" + d.substring(4) else "GF-$u"
+    }
+    fun display(key: String) = key.removePrefix("GF-")
+    fun valid(key: String) = key.length >= 12
+}
+
 class Prefs(ctx: Context) {
     private val sp = ctx.getSharedPreferences("geofamily", Context.MODE_PRIVATE)
 
@@ -41,5 +54,5 @@ class Prefs(ctx: Context) {
             return id
         }
 
-    val configured: Boolean get() = name.isNotBlank() && code.length >= 12
+    val configured: Boolean get() = name.isNotBlank() && Code.valid(code)
 }

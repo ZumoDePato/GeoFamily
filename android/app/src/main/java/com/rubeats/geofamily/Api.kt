@@ -37,6 +37,10 @@ object Api {
         send("PUT", path(code, "members/$deviceId/name"), JSONObject.quote(name))
     }
 
+    fun putSharing(code: String, deviceId: String, sharing: Boolean) {
+        send("PUT", path(code, "members/$deviceId/sharing"), sharing.toString())
+    }
+
     fun putLive(code: String, deviceId: String, live: JSONObject) {
         send("PUT", path(code, "members/$deviceId/live"), live.toString())
     }

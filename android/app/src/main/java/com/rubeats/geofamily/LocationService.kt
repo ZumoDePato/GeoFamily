@@ -31,8 +31,8 @@ class LocationService : Service() {
         const val NOTIF_ID = 42
         const val ACTION_STOP = "com.rubeats.geofamily.STOP"
         const val INTERVAL_MS = 60_000L          // una posición por minuto
-        const val HISTORY_MIN_METERS = 30f       // guarda rastro si se mueve 30 m
         const val HISTORY_MAX_GAP_MS = 5 * 60_000L
+        const val HEARTBEAT_MS = 4 * 60_000L     // si está quieto, solo "late" cada 4 min
 
         fun start(ctx: Context) {
             val i = Intent(ctx, LocationService::class.java)
@@ -52,8 +52,10 @@ class LocationService : Service() {
     private lateinit var prefs: Prefs
     private val io = Executors.newSingleThreadExecutor()
     private var thread: HandlerThread? = null
-    private var lastHistory: Location? = null
+    private var anchor: Location? = null
+    private var lastLiveAt = 0L
     private var lastHistoryTime = 0L
+    @Volatile private var announced = false
 
     private val callback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
@@ -116,37 +118,52 @@ class LocationService : Service() {
 
     private fun onLocation(loc: Location) {
         val now = System.currentTimeMillis()
+        val a = anchor
+        // Quieto = dentro del margen de error del GPS y sin velocidad: no mover el punto.
+        val still = a != null &&
+            loc.distanceTo(a) < maxOf(30f, loc.accuracy) &&
+            (!loc.hasSpeed() || loc.speed < 1.0f)
+        var moved = false
+        if (!still) {
+            anchor = loc
+            moved = true
+        } else if (now - lastLiveAt < HEARTBEAT_MS) {
+            return
+        }
+        val use = anchor ?: loc
+        lastLiveAt = now
+
         val (bat, charging) = batteryInfo()
         val live = JSONObject().apply {
-            put("lat", loc.latitude)
-            put("lng", loc.longitude)
+            put("lat", use.latitude)
+            put("lng", use.longitude)
             put("acc", loc.accuracy.toDouble())
-            if (loc.hasSpeed()) put("speed", loc.speed.toDouble())
-            if (loc.hasBearing()) put("bearing", loc.bearing.toDouble())
+            if (moved && loc.hasSpeed()) put("speed", loc.speed.toDouble())
+            if (moved && loc.hasBearing()) put("bearing", loc.bearing.toDouble())
             put("bat", bat)
             put("charging", charging)
             put("model", "${Build.MANUFACTURER} ${Build.MODEL}")
             put("ts", now)
             put("t", JSONObject().put(".sv", "timestamp"))
         }
-        val saveHistory = lastHistory == null ||
-            loc.distanceTo(lastHistory!!) >= HISTORY_MIN_METERS ||
-            now - lastHistoryTime >= HISTORY_MAX_GAP_MS
-        if (saveHistory) {
-            lastHistory = loc
-            lastHistoryTime = now
-        }
+        val saveHistory = moved || now - lastHistoryTime >= HISTORY_MAX_GAP_MS
+        if (saveHistory) lastHistoryTime = now
+
         val code = prefs.code
         val id = prefs.deviceId
         val name = prefs.name
         io.execute {
             try {
-                Api.putName(code, id, name)
+                if (!announced) {
+                    Api.putName(code, id, name)
+                    Api.putSharing(code, id, true)
+                    announced = true
+                }
                 Api.putLive(code, id, live)
                 if (saveHistory) {
                     Api.pushHistory(
                         code, id,
-                        JSONObject().put("lat", loc.latitude).put("lng", loc.longitude).put("ts", now)
+                        JSONObject().put("lat", use.latitude).put("lng", use.longitude).put("ts", now)
                     )
                 }
                 prefs.lastSent = now
@@ -160,7 +177,7 @@ class LocationService : Service() {
     private fun createChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
             val ch = NotificationChannel(CHANNEL, "Ubicación compartida", NotificationManager.IMPORTANCE_LOW)
-            ch.description = "Aviso permanente mientras GeoFamily comparte tu ubicación"
+            ch.description = "Aviso permanente mientras GeoRu comparte tu ubicación"
             ch.setShowBadge(false)
             (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(ch)
         }
@@ -173,7 +190,7 @@ class LocationService : Service() {
         )
         val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL)
         else Notification.Builder(this)
-        return b.setContentTitle("GeoFamily")
+        return b.setContentTitle("GeoRu")
             .setContentText(text)
             .setSmallIcon(R.drawable.ic_notif)
             .setContentIntent(open)

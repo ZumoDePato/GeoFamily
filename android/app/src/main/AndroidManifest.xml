@@ -17,7 +17,7 @@
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
-        android:label="GeoFamily"
+        android:label="GeoRu"
         android:theme="@style/GeoTheme">
 
         <activity
