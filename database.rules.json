@@ -1,0 +1,12 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "families": {
+      "$fam": {
+        ".read": "$fam.length >= 12",
+        ".write": "$fam.length >= 12"
+      }
+    }
+  }
+}

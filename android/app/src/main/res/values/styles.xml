@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="GeoTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@color/bg</item>
+        <item name="android:colorAccent">@color/accent</item>
+    </style>
+    <color name="bg">#0E1420</color>
+    <color name="card">#172033</color>
+    <color name="accent">#3DDC97</color>
+    <color name="text">#EAF0FA</color>
+    <color name="muted">#8A97AD</color>
+</resources>
